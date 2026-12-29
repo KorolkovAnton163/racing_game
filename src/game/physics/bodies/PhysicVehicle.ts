@@ -62,7 +62,19 @@ export class PhysicVehicle extends PhysicBody {
         0.0, 0.0, 0.0,
     ]);
 
-    private steeringIncrement = 0.02; //скорость поворота колес //0.04
+    private steeringIncrement = 0.015; //скорость поворота колес //0.04
+
+    private readonly STEERING_MIN_ANGLE_FACTOR = 0.25;
+
+    private readonly STEERING_SPEED_FOR_MIN_ANGLE = 120;
+
+    private readonly STEERING_RETURN_RATE_MULTIPLIER = 1.5;
+
+    private readonly STEERING_MAX_LATERAL_ACCELERATION = 8.5;
+
+    private readonly UNDERSTEER_RATE_REDUCTION = 0.7;
+
+    private readonly COUNTERSTEER_RATE_INCREASE = 0.5;
 
     private engineForce = 0; //можно ограничивать и регулировать набор скорости
 
@@ -77,6 +89,12 @@ export class PhysicVehicle extends PhysicBody {
     private forceWheelRadius = 0; //радиус ведущих колес
 
     private actions: Record<string, boolean> = {};
+
+    private lateralAcceleration = 0;
+
+    private previousLinearVelocity = { x: 0, y: 0, z: 0 };
+
+    private hasPreviousLinearVelocity = false;
 
     constructor(uuid: string, world: Ammo.btDiscreteDynamicsWorld, data: IVehicleData) {
         super();
@@ -176,6 +194,9 @@ export class PhysicVehicle extends PhysicBody {
         this.body.setWorldTransform(wt);
         this.body.setLinearVelocity(new Ammo.btVector3(0, 0, 0));  // ← фикс
         this.body.setAngularVelocity(new Ammo.btVector3(0, 0, 0)); // ← фикс
+        this.lateralAcceleration = 0;
+        this.previousLinearVelocity = { x: 0, y: 0, z: 0 };
+        this.hasPreviousLinearVelocity = false;
         this.body.activate();
     }
 
@@ -186,6 +207,62 @@ export class PhysicVehicle extends PhysicBody {
                 ? this.data.wheelRadiusFront
                 : this.data.wheelRadiusBack
             );
+    }
+
+    private rotateVectorByQuaternion(q: Ammo.btQuaternion, x: number, y: number, z: number): { x: number, y: number, z: number } {
+        const qx = q.x();
+        const qy = q.y();
+        const qz = q.z();
+        const qw = q.w();
+
+        const tx = 2 * (qy * z - qz * y);
+        const ty = 2 * (qz * x - qx * z);
+        const tz = 2 * (qx * y - qy * x);
+
+        return {
+            x: x + qw * tx + qy * tz - qz * ty,
+            y: y + qw * ty + qz * tx - qx * tz,
+            z: z + qw * tz + qx * ty - qy * tx,
+        };
+    }
+
+    private updateLateralAcceleration(dt: number): void {
+        const velocity = this.body.getLinearVelocity();
+        const rotation = this.vehicle.getChassisWorldTransform().getRotation();
+        const right = this.rotateVectorByQuaternion(rotation, 1, 0, 0);
+        const x = velocity.x();
+        const y = velocity.y();
+        const z = velocity.z();
+
+        if (!this.hasPreviousLinearVelocity) {
+            this.previousLinearVelocity = { x, y, z };
+            this.hasPreviousLinearVelocity = true;
+            return;
+        }
+
+        const accelerationX = (x - this.previousLinearVelocity.x) / dt;
+        const accelerationY = (y - this.previousLinearVelocity.y) / dt;
+        const accelerationZ = (z - this.previousLinearVelocity.z) / dt;
+        const rawLateralAcceleration = accelerationX * right.x + accelerationY * right.y + accelerationZ * right.z;
+        const smoothing = Math.min(dt * 12, 1);
+
+        this.lateralAcceleration += (rawLateralAcceleration - this.lateralAcceleration) * smoothing;
+        this.previousLinearVelocity = { x, y, z };
+    }
+
+    private moveTowards(value: number, target: number, maxDelta: number): number {
+        if (Math.abs(target - value) <= maxDelta) {
+            return target;
+        }
+
+        return value + Math.sign(target - value) * maxDelta;
+    }
+
+    private getMaxSteeringAngle(speed: number): number {
+        const speedFactor = Math.min(Math.abs(speed) / this.STEERING_SPEED_FOR_MIN_ANGLE, 1);
+        const angleFactor = 1 - (1 - this.STEERING_MIN_ANGLE_FACTOR) * speedFactor * speedFactor;
+
+        return this.data.steeringClamp * angleFactor;
     }
 
     private calculateRPM(speed: number, gear: number) {
@@ -255,7 +332,10 @@ export class PhysicVehicle extends PhysicBody {
     public preStep(dt: number): void {
         const speed = this.vehicle.getCurrentSpeedKmHour();
         const rs = Number(Math.abs(speed).toFixed(1));
-        const steeringDelta = this.steeringIncrement * dt * 60;
+        this.updateLateralAcceleration(dt);
+
+        const steeringRate = this.steeringIncrement * 60;
+        const maxSteeringAngle = this.getMaxSteeringAngle(speed);
 
         this.breakingForce = 0;
         this.engineForce = 0;
@@ -289,27 +369,25 @@ export class PhysicVehicle extends PhysicBody {
             }
         }
 
-        if (this.actions.left) {
-            if (this.vehicleSteering < this.data.steeringClamp) {
-                this.vehicleSteering += steeringDelta;
-            }
+        const steeringInput = this.actions.left ? 1 : this.actions.right ? -1 : 0;
+        const targetSteering = steeringInput * maxSteeringAngle;
+        const lateralG = Math.min(Math.abs(this.lateralAcceleration) / this.STEERING_MAX_LATERAL_ACCELERATION, 1);
+        const steeringDirection = Math.sign(this.vehicleSteering);
+        const isIncreasingSteering = steeringInput !== 0 && (steeringDirection === 0 || steeringInput === steeringDirection);
+
+        let steeringRateMultiplier = 1;
+
+        if (steeringInput === 0) {
+            steeringRateMultiplier = this.STEERING_RETURN_RATE_MULTIPLIER;
+        } else if (isIncreasingSteering) {
+            steeringRateMultiplier = 1 - this.UNDERSTEER_RATE_REDUCTION * lateralG;
         } else {
-            if (this.actions.right) {
-                if (this.vehicleSteering > -this.data.steeringClamp) {
-                    this.vehicleSteering -= steeringDelta;
-                }
-            } else if (this.engineForce !== 0 && rs !== 0) {
-                if (this.vehicleSteering < -steeringDelta) {
-                    this.vehicleSteering += steeringDelta;
-                } else {
-                    if (this.vehicleSteering > steeringDelta) {
-                        this.vehicleSteering -= steeringDelta;
-                    } else {
-                        this.vehicleSteering = 0;
-                    }
-                }
-            }
+            steeringRateMultiplier = 1 + this.COUNTERSTEER_RATE_INCREASE * lateralG;
         }
+
+        const steeringDelta = steeringRate * dt * steeringRateMultiplier;
+
+        this.vehicleSteering = this.moveTowards(this.vehicleSteering, targetSteering, steeringDelta);
 
         //Симуляция коробки передач
         // if (prevGear !== this.currentGear) {
@@ -317,7 +395,7 @@ export class PhysicVehicle extends PhysicBody {
         //     this.breakingForce = this.data.TRANSMISSION_BREAKING_FORCE;
         // }
 
-        if (prevGear !== this.currentGear) {
+        if (prevGear !== 0 && prevGear !== this.currentGear) {
             this.gearShiftTimer = this.GEAR_SHIFT_DURATION;
         }
 

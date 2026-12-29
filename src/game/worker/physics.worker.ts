@@ -12,7 +12,7 @@ class Wrapper {
 
     private accumulator: number = 0;
 
-    private readonly FIXED_STEP = 1 / 120;
+    private readonly FIXED_STEP = 1 / 60;
 
     private readonly MAX_FRAME_TIME = 0.1;
 
