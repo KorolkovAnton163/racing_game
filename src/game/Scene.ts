@@ -7,9 +7,9 @@ export class Scene {
 
     constructor() {
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(0xA8DEF0);
+        this.scene.background = new THREE.Color(0xA1B7C3);
 
-        this.scene.fog = new THREE.Fog(this.scene.background, 1, 5000);
+        this.scene.fog = new THREE.Fog(this.scene.background, 1, 2500);
     }
 
     public getScene(): THREE.Scene {

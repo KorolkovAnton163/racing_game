@@ -40,6 +40,10 @@ export interface IVehicleData {
     wheelWidthBack: number;
     steeringClamp: number;
     numberOfTransfers: number[][];
+    gearRatios: number[];
+    rpmUpshift: number;
+    rpmDownshift: number;
+    MAX_ENGINE_FORCES: number[];
     MAX_ENGINE_FORCE: number;
     MAX_BREAKING_FORCE: number;
     TRANSMISSION_FORCE: number;
@@ -47,4 +51,6 @@ export interface IVehicleData {
     maxAccelerationSpeed: number;
     maxBrakingSpeed: number;
     forceWheels: number[];
+    dragCoefficient: number,
+    frontalArea: number,
 }

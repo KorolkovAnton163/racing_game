@@ -1,6 +1,8 @@
 import {PhysicBody} from "./bodies/PhysicBody";
 import {PhysicBox} from "./bodies/PhysicBox";
+import {PhysicGeometry} from "./bodies/PhysicGeometry";
 import {IPhysicBoxData} from "../interfaces/physic/IPhysicBoxData";
+import {IPhysicGeometryData} from "../interfaces/physic/IPhysicGeometryData";
 import {IVehicleData} from "../interfaces/physic/IVehicleData";
 import {PhysicVehicle} from "./bodies/PhysicVehicle";
 
@@ -35,6 +37,12 @@ export class Physics {
     public update(delta: number): Map<string, Float32Array<ArrayBufferLike>> {
         const dt = delta / 1000;
 
+        this.bodies.forEach((b: PhysicBody) => {
+            if (!b.static) {
+                b.preStep(dt);
+            }
+        });
+
         this.world.stepSimulation(dt, 5, 1 / 60);
 
         this.bodies.forEach((b: PhysicBody) => {
@@ -50,6 +58,10 @@ export class Physics {
 
     public addBox(uuid: string, data: IPhysicBoxData): void {
         this.bodies.set(uuid, new PhysicBox(uuid, this.world, this.TRANSFORM_AUX, data));
+    }
+
+    public addGeometry(uuid: string, data: IPhysicGeometryData): void {
+        this.bodies.set(uuid, new PhysicGeometry(uuid, this.world, data));
     }
 
     public addVehicle(uuid: string, data: IVehicleData): void {

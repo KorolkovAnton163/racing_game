@@ -24,7 +24,7 @@ export class SpeedometerComponent {
         this.reverse.classList.add('reverse');
         this.reverse.innerText = 'R';
         this.break.classList.add('break');
-        this.break.innerText = '(P)';
+        this.break.innerText = '(B)';
 
 
         const ticks = document.createElement('div');
@@ -48,7 +48,7 @@ export class SpeedometerComponent {
         document.body.appendChild(this.container);
     }
 
-    public update(speed: number, actions: Record<string, boolean>): void {
+    public update(speed: number, rpm: number, actions: Record<string, boolean>): void {
         const s = Number(Math.abs(speed).toFixed(1));
 
         this.arrow.style.transform = `rotate(${s !== 0 ? s - 125 : -130}deg)`;

@@ -48,6 +48,12 @@ export class AmmoPhysics {
         this.physics.addVehicle(object.uuid(), data);
     }
 
+    public addGeometry(object: IGameObject, data: any): void {
+        this.objects.set(object.uuid(), object);
+
+        this.physics.addGeometry(object.uuid(), data);
+    }
+
     public vehicleAction(uuid: string, action: Record<string, any>): void {
         this.physics.vehicleAction(uuid, action);
     }

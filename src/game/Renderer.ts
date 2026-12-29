@@ -19,7 +19,7 @@ export class Renderer {
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
         this.renderer.outputColorSpace = SRGBColorSpace;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.0;
+        this.renderer.toneMappingExposure = 0.95;
     }
 
     public setupPostprocessing(scene: Scene, camera: Camera, sky: Sky): void {

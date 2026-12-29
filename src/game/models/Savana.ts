@@ -4,13 +4,20 @@ import {MaterialType} from "../utils/Materials";
 import * as THREE from "three";
 
 export class Savana extends Car {
-    protected MAX_ENGINE_FORCE = 2000;
+    protected MAX_ENGINE_FORCE = 3_000;
 
     protected MAX_BREAKING_FORCE = 100;
 
     protected TRANSMISSION_FORCE = 500;
 
-    protected TRANSMISSION_BREAKING_FORCE = 2;
+    protected TRANSMISSION_BREAKING_FORCE = 100;
+
+    protected MAX_ENGINE_FORCES = [0, 3_000, 2_900, 2_800, 2_400, 2_200];
+
+    protected gearRatios: number[] = [0, 2.8, 2.2, 1.6, 1.2, 1];
+
+    protected rpmUpshift: number = 7_500;
+    protected rpmDownshift: number = 1_500;
 
     protected chassisWidth = 0.7;
     protected chassisHeight = 0.5;
@@ -33,13 +40,16 @@ export class Savana extends Car {
     protected suspensionStiffness = 20.0;
     protected suspensionDamping = 7.0;
     protected suspensionCompression = 4.4;
-    protected suspensionRestLength = 0.4;
+    protected suspensionRestLength = 0.45;
     protected rollInfluence = 0.12;
 
-    protected steeringClamp = 0.7
+    protected steeringClamp = 0.7;
 
     protected maxAccelerationSpeed = 240;
     protected maxBrakingSpeed = 40;
+
+    protected dragCoefficient = 0.3;
+    protected frontalArea = 2.0
 
     protected numberOfTransfers = [[20, 21], [40, 41], [60, 61], [80, 81], [100, 101], [120, 121]];
 

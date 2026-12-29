@@ -37,7 +37,7 @@ export class PlayerController {
     private autoRotation = false;
 
     constructor(
-        model: ICarModel,
+        car: Car,
         scene: Scene,
         renderer: Renderer,
         camera: Camera,
@@ -57,13 +57,15 @@ export class PlayerController {
         this.controls.autoRotate = false;
         this.controls.autoRotateSpeed = 30;
 
-        this.car = new Evo6(scene, camera, this.physics, this.START_CAR_POSITION);
-
-        this.car.init(model, cubeTexture);
+        this.car = car;
 
         this.updateCameraTarget(this.START_CAR_POSITION, new THREE.Vector3(0.0,1.0,5.0));
 
         this.bind();
+    }
+
+    public getPosition(): THREE.Vector3 {
+        return this.car.meshPosition;
     }
 
     public update(delta: number): void {
@@ -82,7 +84,7 @@ export class PlayerController {
             }
         }
 
-        this.speedometer.update(this.car.speed, this.actions);
+        this.speedometer.update(this.car.speed, this.car.rpm, this.actions);
     }
 
     private updateCameraTarget(translation: THREE.Vector3, offset: THREE.Vector3): void {

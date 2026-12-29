@@ -25,6 +25,13 @@ export abstract class Car implements IGameObject {
 
     protected abstract TRANSMISSION_BREAKING_FORCE: number;
 
+    protected MAX_ENGINE_FORCES: number[] = [0, 0, 0, 0];
+
+    protected gearRatios: number[] = [0, 2.8, 2.2, 1.6, 1.2, 1];
+
+    protected rpmUpshift: number = 4500;
+    protected rpmDownshift: number = 1500;
+
     protected abstract chassisWidth: number; //длинна машины
     protected abstract chassisHeight: number; //высота маштны
     protected abstract chassisLength: number; //ширина машины
@@ -52,6 +59,9 @@ export abstract class Car implements IGameObject {
     protected abstract rollInfluence: number; //сила отталкивания подвески //было 0.2
 
     protected abstract steeringClamp: number; //дорожный просвет //0.5
+
+    protected abstract dragCoefficient: number; // Cd: 0.28–0.40 в зависимости от машины
+    protected abstract frontalArea: number;       // A: ширина * высота кузова, например 2.2 м²
 
     protected abstract maxAccelerationSpeed: number;
 
@@ -88,6 +98,8 @@ export abstract class Car implements IGameObject {
 
     protected speedKmHour = 0;
 
+    protected currentRpm = 800;
+
     protected cubeTexture: THREE.CubeTexture;
 
     public get object(): THREE.Object3D {
@@ -96,6 +108,10 @@ export abstract class Car implements IGameObject {
 
     public get speed(): number {
         return this.speedKmHour;
+    }
+
+    public get rpm(): number {
+        return this.currentRpm;
     }
 
     public get meshPosition(): THREE.Vector3 {
@@ -170,6 +186,10 @@ export abstract class Car implements IGameObject {
             wheelWidthBack: this.wheelWidthBack,
             steeringClamp: this.steeringClamp,
             numberOfTransfers: this.numberOfTransfers,
+            gearRatios: this.gearRatios,
+            rpmUpshift: this.rpmUpshift,
+            rpmDownshift: this.rpmDownshift,
+            MAX_ENGINE_FORCES: this.MAX_ENGINE_FORCES,
             MAX_ENGINE_FORCE: this.MAX_ENGINE_FORCE,
             MAX_BREAKING_FORCE: this.MAX_BREAKING_FORCE,
             TRANSMISSION_FORCE: this.TRANSMISSION_FORCE,
@@ -177,6 +197,8 @@ export abstract class Car implements IGameObject {
             maxAccelerationSpeed: this.maxAccelerationSpeed,
             maxBrakingSpeed: this.maxBrakingSpeed,
             forceWheels: this.forceWheels,
+            dragCoefficient: this.dragCoefficient,
+            frontalArea: this.frontalArea,
         });
 
         this.debugMesh = new THREE.Mesh(new THREE.BoxGeometry(
@@ -227,6 +249,7 @@ export abstract class Car implements IGameObject {
         this.debugWheelMeshes[WHEEL_BACK_RIGHT].quaternion.set(updates[31], updates[32], updates[33], updates[34]);
 
         this.speedKmHour = updates[35];
+        this.currentRpm = updates[36];
     }
 
     private createWheel(wheel: GLTF, index: number): void {

@@ -11,8 +11,8 @@ export class Sky {
 
         const uniforms = (this.mesh.material as THREE.ShaderMaterial).uniforms;
 
-        uniforms['turbidity'].value = 0.1;
-        uniforms['rayleigh'].value = 0.3;
+        uniforms['turbidity'].value = 2.0;
+        uniforms['rayleigh'].value = 1.0;
         uniforms['mieCoefficient'].value = 0.005;
         uniforms['mieDirectionalG'].value = 0.8;
     }

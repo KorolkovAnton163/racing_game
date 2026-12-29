@@ -4,13 +4,17 @@ import {MaterialType} from "../utils/Materials";
 import * as THREE from "three";
 
 export class Rx7 extends Car {
-    protected MAX_ENGINE_FORCE = 3500;
+    protected MAX_ENGINE_FORCE = 3_500;
 
     protected MAX_BREAKING_FORCE = 250;
 
     protected TRANSMISSION_FORCE = 750;
 
     protected TRANSMISSION_BREAKING_FORCE = 2;
+
+    protected MAX_ENGINE_FORCES = [0, 2_000, 1_900, 1_800, 1_400, 1_200];
+
+    protected gearRatios: number[] = [3.307, 2.105, 1.448, 1.088, 0.825];
 
     protected chassisWidth = 0.7;
     protected chassisHeight = 0.5;
@@ -40,6 +44,9 @@ export class Rx7 extends Car {
 
     protected maxAccelerationSpeed = 240;
     protected maxBrakingSpeed = 40;
+
+    protected dragCoefficient = 0.3;
+    protected frontalArea = 2.0
 
     protected numberOfTransfers = [[20, 21], [40, 41], [60, 61], [80, 81], [100, 101], [120, 121]];
 

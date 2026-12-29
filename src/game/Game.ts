@@ -27,6 +27,8 @@ import {CSM} from 'three/examples/jsm/csm/CSM';
 import { CSMHelper } from 'three/examples/jsm/csm/CSMHelper';
 import Building from "./models/Building";
 import { IModel } from "./interfaces/IModel";
+import { Evo6 } from "./models/Evo6";
+import Road from './models/Road';
 
 export class Game {
     public clock: THREE.Clock;
@@ -74,6 +76,8 @@ export class Game {
 
     private csm: CSM;
 
+    private road: IModel;
+
     constructor() {
         this.scene = new Scene();
         this.camera = new Camera();
@@ -117,6 +121,10 @@ export class Game {
             });
         }
 
+        this.road = {
+            body: await Loader.loadModel('/assets/road.glb'),
+        };
+
         this.textures.cube = await Texture.loadCube([
             'assets/px.png', 'assets/nx.png',
             'assets/px.png', 'assets/ny.png',
@@ -152,6 +160,10 @@ export class Game {
             new Building(this.scene, building, Buildings[key].dimensions, this.modelTextures);
         });
     }
+
+    private cubeRenderTarget: THREE.WebGLCubeRenderTarget;
+
+    private cubeCamera: THREE.CubeCamera;
 
     public async run(): Promise<void> {
         return this.physics.init().then(async () => {
@@ -242,6 +254,9 @@ export class Game {
 
             this.createTestMap();
 
+            //Дорога   
+            const road = new Road(this.scene, this.physics, this.road);
+
             //Машины
             const rx7 = new Rx7(this.scene, this.camera, this.physics, new THREE.Vector3(2, 1, -20));
 
@@ -255,13 +270,29 @@ export class Game {
 
             s13.init(this.models['silvia_s13'], this.textures.cube);
 
+            const evo6 = new Evo6(this.scene, this.camera, this.physics, new THREE.Vector3(0, 1, -20));
+
+            // // Создаём один раз
+            // this.cubeRenderTarget = new THREE.WebGLCubeRenderTarget(128, {
+            // // 128px хватает — это же blurry env reflection, не зеркало
+            //     generateMipmaps: true,
+            //     minFilter: THREE.LinearMipmapLinearFilter,
+            // });
+
+            // this.cubeCamera = new THREE.CubeCamera(0.1, 500, this.cubeRenderTarget);
+            // this.cubeCamera.position.copy(new THREE.Vector3(0, 0, 0)); // следует за машиной
+
+            evo6.init(this.models['evo_6'], this.textures.cube);
+            // evo6.init(this.models['evo_6'], this.cubeRenderTarget.texture);
+
             this.playerController = new PlayerController(
-                this.models['evo_6'],
+                evo6,
                 this.scene,
                 this.renderer,
                 this.camera,
                 this.physics,
                 this.textures.cube,
+                // this.cubeRenderTarget.texture,
             );
 
             document.getElementById('canvas').appendChild(this.renderer.getElement());
@@ -274,14 +305,19 @@ export class Game {
         });
     }
 
+    // private frameCount = 0;
+
+    // private CUBEMAP_UPDATE_INTERVAL = 6;
+
     public loop(): void {
+        // this.frameCount++;
+
         const delta = this.clock.getDelta();
 
         this.debugController.update(delta);
 
         this.playerController.update(delta);
 
-        // this.sun.update(this.camera);
         this.sun.update(this.camera);
 
         // this.csm.update();
@@ -289,6 +325,11 @@ export class Game {
         this.sky.update(this.sun);
 
         this.clouds.update(delta);
+
+        // if (this.frameCount % this.CUBEMAP_UPDATE_INTERVAL === 0) { 
+        //     this.cubeCamera.position.copy(this.playerController.getPosition());
+        //     this.cubeCamera.update(this.renderer.getRender(), this.scene.getScene());
+        // }
 
         this.renderer.render();
 

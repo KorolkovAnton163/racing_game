@@ -33,6 +33,15 @@ export class PhysicVehicle extends PhysicBody {
 
     private readonly wheelAxleCS = new Ammo.btVector3(-1, 0, 0);
 
+    // private readonly finalDrive = 3.1;
+    private readonly finalDrive = 4.2;
+
+    private gearShiftTimer = 0;
+
+    private readonly GEAR_SHIFT_DURATION = 0.15; // 150мс провал тяги
+
+    private readonly AIR_DENSITY = 1.225; // кг/м³
+
     // первые 3 знаечния позиция x,y,z, остальные 4 вращение (quaternion)
     // 0-6 - автомобиль,
     // 7-13 - переднее левое колесо
@@ -40,22 +49,32 @@ export class PhysicVehicle extends PhysicBody {
     // 21-27 - заднее левое колесо
     // 28-34 - заднее правое колесо
     // 35 - скорость
+    // 36 - обороты двигателя
+    // 37 - передача
     private updates = new Float32Array([
-        0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0,
     ]);
 
     private steeringIncrement = 0.02; //скорость поворота колес //0.04
+
     private engineForce = 0; //можно ограничивать и регулировать набор скорости
+
     private vehicleSteering = 0; //поворот колес
+
     private breakingForce = 0; //сыла торможения
+
+    private currentGear = 0; //текущая передача
+
+    private rpm = 600; //обороты двигателя
+
+    private forceWheelRadius = 0; //радиус ведущих колес
 
     private actions: Record<string, boolean> = {};
 
@@ -67,6 +86,8 @@ export class PhysicVehicle extends PhysicBody {
         this.world = world;
 
         this.data = data;
+
+        this.updateWheelRadius()
 
         this.geometry = new Ammo.btBoxShape(new Ammo.btVector3(
             this.data.chassisWidth * 0.5,
@@ -132,27 +153,116 @@ export class PhysicVehicle extends PhysicBody {
     }
 
     public respawn(): void {
+        // const wt = this.vehicle.getChassisWorldTransform();
+        // const r = wt.getOrigin();
+        // const q = wt.getRotation();
+
+        // this.engineForce = 0;
+        // this.breakingForce = this.data.MAX_BREAKING_FORCE;
+        // this.vehicle.getChassisWorldTransform().setOrigin(r)
+        // this.vehicle.getChassisWorldTransform().setRotation(new Ammo.btQuaternion(0, q.y(),0, q.w()));
         const wt = this.vehicle.getChassisWorldTransform();
         const r = wt.getOrigin();
         const q = wt.getRotation();
 
         this.engineForce = 0;
         this.breakingForce = this.data.MAX_BREAKING_FORCE;
-        this.vehicle.getChassisWorldTransform().setOrigin(r)
-        this.vehicle.getChassisWorldTransform().setRotation(new Ammo.btQuaternion(0, q.y(),0, q.w()));
+        this.currentGear = 0; // ← сброс передачи
+        this.vehicleSteering = 0; // ← сброс руля
+
+        wt.setOrigin(new Ammo.btVector3(r.x(), r.y() + 1.5, r.z())); // чуть выше
+        wt.setRotation(new Ammo.btQuaternion(0, q.y(), 0, q.w()));
+
+        this.body.setWorldTransform(wt);
+        this.body.setLinearVelocity(new Ammo.btVector3(0, 0, 0));  // ← фикс
+        this.body.setAngularVelocity(new Ammo.btVector3(0, 0, 0)); // ← фикс
+        this.body.activate();
     }
 
-    // private rpm = 6;
+    private updateWheelRadius(): void {
+        this.forceWheelRadius = (this.data.forceWheels.length === 4)
+            ? (this.data.wheelRadiusBack)
+            : (this.data.forceWheels.includes(WHEEL_FRONT_LEFT) && this.data.forceWheels.includes(WHEEL_FRONT_RIGHT)
+                ? this.data.wheelRadiusFront
+                : this.data.wheelRadiusBack
+            );
+    }
 
-    public update(dt: number): Float32Array<ArrayBufferLike> {
+    private calculateRPM(speed: number, gear: number) {
+        if (gear === 0 || !this.actions.acceleration) return 800;
+        const s = Math.abs(speed);
+        const wheelRPM = (s / (2 * Math.PI * this.forceWheelRadius)) * 60;
+        return wheelRPM * this.data.gearRatios[gear] * this.finalDrive;
+    }
+
+    private updateAutomaticGear(speed: number): number {
+        if (!this.actions.acceleration) {
+            if (Math.abs(speed) < 1) this.currentGear = 0;
+            return 800;
+        }
+
+        const s = Math.abs(speed);
+        const rpm = this.calculateRPM(s, this.currentGear);
+
+        if (this.currentGear === 0 && s > 1) {
+            this.currentGear = 1;
+        } else if (rpm > this.data.rpmUpshift && this.currentGear < this.data.gearRatios.length - 1) {
+            this.currentGear++;
+        } else if (rpm < this.data.rpmDownshift && this.currentGear > 1) {
+            this.currentGear--;
+        }
+
+        return Math.min(rpm, this.data.rpmUpshift);
+    }
+
+    private applyAerodynamicDrag(speedKmh: number): void {
+        if (Math.abs(speedKmh) < 1) return;
+
+        // Ammo даёт скорость в км/ч — переводим в м/с
+        const speedMs = speedKmh / 3.6;
+
+        const dragForce =
+            0.5 *
+            this.AIR_DENSITY *
+            this.data.dragCoefficient *
+            this.data.frontalArea *
+            speedMs * speedMs; // v²
+
+        // Направление — всегда против движения
+        const sign = speedKmh > 0 ? -1 : 1;
+
+        // Применяем как силу к центру масс тела
+        const velocity = this.body.getLinearVelocity();
+        const velLen = Math.sqrt(
+            velocity.x() ** 2 +
+            velocity.y() ** 2 +
+            velocity.z() ** 2
+        );
+
+        if (velLen < 0.01) return;
+
+        // Нормализуем вектор скорости и умножаем на силу сопротивления
+        this.body.applyForce(
+            new Ammo.btVector3(
+                (velocity.x() / velLen) * dragForce * sign,
+                0, // по Y не применяем — гравитация сама разберётся
+                (velocity.z() / velLen) * dragForce * sign,
+            ),
+            new Ammo.btVector3(0, 0, 0) // точка приложения — центр масс
+        );
+    }
+
+    public preStep(dt: number): void {
         const speed = this.vehicle.getCurrentSpeedKmHour();
         const rs = Number(Math.abs(speed).toFixed(1));
+        const steeringDelta = this.steeringIncrement * dt * 60;
 
         this.breakingForce = 0;
-
         this.engineForce = 0;
 
-        // let torque = 0;
+        const prevGear = this.currentGear;
+
+        this.rpm = this.updateAutomaticGear(speed);
 
         if (this.actions.break && rs > 0) {
             this.breakingForce = this.data.MAX_BREAKING_FORCE;
@@ -161,9 +271,8 @@ export class PhysicVehicle extends PhysicBody {
                 if (speed < -1) {
                     this.breakingForce = this.data.MAX_BREAKING_FORCE;
                 } else {
-                    // torque = -0.000003 * (this.rpm * this.rpm) + 0.04 * this.rpm + 300;
-                    // this.engineForce = torque / 18;
-                    this.engineForce = this.data.MAX_ENGINE_FORCE;
+                    this.currentGear === 0 && (this.currentGear = 1);
+                    this.engineForce = this.data.MAX_ENGINE_FORCES[this.currentGear];
                 }
             }
 
@@ -182,19 +291,19 @@ export class PhysicVehicle extends PhysicBody {
 
         if (this.actions.left) {
             if (this.vehicleSteering < this.data.steeringClamp) {
-                this.vehicleSteering += this.steeringIncrement;
+                this.vehicleSteering += steeringDelta;
             }
         } else {
             if (this.actions.right) {
                 if (this.vehicleSteering > -this.data.steeringClamp) {
-                    this.vehicleSteering -= this.steeringIncrement;
+                    this.vehicleSteering -= steeringDelta;
                 }
             } else if (this.engineForce !== 0 && rs !== 0) {
-                if (this.vehicleSteering < -this.steeringIncrement) {
-                    this.vehicleSteering += this.steeringIncrement;
+                if (this.vehicleSteering < -steeringDelta) {
+                    this.vehicleSteering += steeringDelta;
                 } else {
-                    if (this.vehicleSteering > this.steeringIncrement) {
-                        this.vehicleSteering -= this.steeringIncrement;
+                    if (this.vehicleSteering > steeringDelta) {
+                        this.vehicleSteering -= steeringDelta;
                     } else {
                         this.vehicleSteering = 0;
                     }
@@ -203,18 +312,58 @@ export class PhysicVehicle extends PhysicBody {
         }
 
         //Симуляция коробки передач
-        // if (this.engineForce > 0) {
-        //     this.data.numberOfTransfers.forEach((arr: number[]) => {
-        //         if (rs > arr[0] && rs < arr[1]) {
-        //             this.engineForce = this.data.TRANSMISSION_FORCE;
-        //             this.breakingForce = this.data.TRANSMISSION_BREAKING_FORCE;
-        //         }
-        //     });
+        // if (prevGear !== this.currentGear) {
+        //     this.engineForce = this.data.TRANSMISSION_FORCE;
+        //     this.breakingForce = this.data.TRANSMISSION_BREAKING_FORCE;
         // }
+
+        if (prevGear !== this.currentGear) {
+            this.gearShiftTimer = this.GEAR_SHIFT_DURATION;
+        }
+
+        if (this.gearShiftTimer > 0) {
+            this.gearShiftTimer -= dt;
+            this.engineForce = 0; // провал тяги во время переключения
+        }
 
         //поворот колес
         this.vehicle.setSteeringValue(this.vehicleSteering, WHEEL_FRONT_LEFT);
         this.vehicle.setSteeringValue(this.vehicleSteering, WHEEL_FRONT_RIGHT);
+
+        if (rs === 0 && this.engineForce === 0) {
+            return;
+        }
+
+        //Ограничение скорости
+        // if (
+        //     (this.actions.acceleration && rs > this.data.maxAccelerationSpeed)
+        //     || (this.actions.braking && rs >= this.data.maxBrakingSpeed)
+        // ) {
+        //     this.engineForce = 0;
+        // }
+
+        // газ на колесах
+        this.data.forceWheels.forEach((wheel: number) => {
+            this.vehicle.applyEngineForce(this.engineForce, wheel);
+        });
+
+        //тормаз на колесах
+        if (this.actions.break) {
+            this.vehicle.setBrake(this.breakingForce, WHEEL_BACK_LEFT);
+            this.vehicle.setBrake(this.breakingForce, WHEEL_BACK_RIGHT);
+        } else {
+            this.vehicle.setBrake(this.breakingForce / 2, WHEEL_FRONT_LEFT);
+            this.vehicle.setBrake(this.breakingForce / 2, WHEEL_FRONT_RIGHT);
+            this.vehicle.setBrake(this.breakingForce, WHEEL_BACK_LEFT);
+            this.vehicle.setBrake(this.breakingForce, WHEEL_BACK_RIGHT);
+        }
+
+        this.applyAerodynamicDrag(speed);
+    }
+
+    public update(dt: number): Float32Array<ArrayBufferLike> {
+        const speed = this.vehicle.getCurrentSpeedKmHour();
+        const rs = Number(Math.abs(speed).toFixed(1));
 
         // Если скорость равна нулю и мы не нажали газ отправлять только вращение колес
         if (rs === 0 && this.engineForce === 0) {
@@ -243,32 +392,11 @@ export class PhysicVehicle extends PhysicBody {
             this.updates[33] = wt4[5];
             this.updates[34] = wt4[6];
 
+            this.updates[35] = rs;
+            this.updates[36] = this.rpm;
+            this.updates[37] = this.currentGear;
 
             return this.updates;
-        }
-
-        //Ограничение скорости
-        if (
-            (this.actions.acceleration && rs > this.data.maxAccelerationSpeed)
-            || (this.actions.braking && rs >= this.data.maxBrakingSpeed)
-        ) {
-            this.engineForce = 0;
-        }
-
-        //газ на колесах
-        this.data.forceWheels.forEach((wheel: number) => {
-            this.vehicle.applyEngineForce(this.engineForce, wheel);
-        });
-
-        //тормаз на колесах
-        if (this.actions.break) {
-            this.vehicle.setBrake(this.breakingForce, WHEEL_BACK_LEFT);
-            this.vehicle.setBrake(this.breakingForce, WHEEL_BACK_RIGHT);
-        } else {
-            this.vehicle.setBrake(this.breakingForce / 2, WHEEL_FRONT_LEFT);
-            this.vehicle.setBrake(this.breakingForce / 2, WHEEL_FRONT_RIGHT);
-            this.vehicle.setBrake(this.breakingForce, WHEEL_BACK_LEFT);
-            this.vehicle.setBrake(this.breakingForce, WHEEL_BACK_RIGHT);
         }
 
         const tm = this.vehicle.getChassisWorldTransform();
@@ -324,6 +452,8 @@ export class PhysicVehicle extends PhysicBody {
         this.updates[34] = wt4[6];
 
         this.updates[35] = rs;
+        this.updates[36] = this.rpm;
+        this.updates[37] = this.currentGear;
 
         return this.updates;
     }

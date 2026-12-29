@@ -9,7 +9,7 @@ import {MaterialType} from "../utils/Materials";
 import * as THREE from "three";
 
 export class Evo6 extends Car {
-    protected MAX_ENGINE_FORCE = 2_000;
+    protected MAX_ENGINE_FORCE = 2_000; // 226 л.с.
 
     protected MAX_BREAKING_FORCE = 100;
 
@@ -17,18 +17,25 @@ export class Evo6 extends Car {
 
     protected TRANSMISSION_BREAKING_FORCE = 100;
 
+    protected MAX_ENGINE_FORCES = [0, 2_000, 1_900, 1_800, 1_400, 1_200];
+
+    protected gearRatios: number[] = [3.307, 2.105, 1.448, 1.088, 0.825];
+
+    protected rpmUpshift: number = 7_000;
+    protected rpmDownshift: number = 3_000;
+
     protected chassisWidth = 0.7;
     protected chassisHeight = 0.5;
     protected chassisLength = 1.7;
     protected massVehicle = 1_360;
 
-    protected wheelWidthFront = 0.05;
+    protected wheelWidthFront = 0.1;
     protected wheelAxisPositionFront = 0.5;
     protected wheelRadiusFront = 0.125;
     protected wheelHalfTrackFront = 0.32;
     protected wheelAxisHeightFront = 0.1;
 
-    protected wheelWidthBack = 0.05;
+    protected wheelWidthBack = 0.1;
     protected wheelAxisPositionBack = -0.5;
     protected wheelRadiusBack = 0.125;
     protected wheelHalfTrackBack = 0.32;
@@ -45,6 +52,9 @@ export class Evo6 extends Car {
 
     protected maxAccelerationSpeed = 240;
     protected maxBrakingSpeed = 40;
+
+    protected dragCoefficient = 0.35;
+    protected frontalArea = 2.0
 
     protected numberOfTransfers = [[20, 21], [40, 41], [60, 61], [80, 81], [100, 101], [120, 121]];
 

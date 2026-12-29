@@ -10,6 +10,12 @@ class Wrapper {
 
     private last: number;
 
+    private accumulator: number = 0;
+
+    private readonly FIXED_STEP = 1 / 120;
+
+    private readonly MAX_FRAME_TIME = 0.1;
+
     public init(): Promise<void> {
         return new Promise((resolve) => {
             Ammo().then(() => {
@@ -17,7 +23,7 @@ class Wrapper {
 
                 self.postMessage({ msg: 'ready' });
 
-                this.last = new Date().getTime();
+                this.last = performance.now();
 
                 this.loop();
 
@@ -27,22 +33,26 @@ class Wrapper {
     }
 
     private loop(): void {
-        const now = new Date().getTime();
-        const delta = now - this.last;
+        const now = performance.now();
+        const frameTime = Math.min((now - this.last) / 1000, this.MAX_FRAME_TIME);
 
         this.last = now;
+        this.accumulator += frameTime;
 
-        self.postMessage({ msg: 'preUpdate' });
+        let updates = null;
 
-        const updates = this.physics.update(delta);
+        while (this.accumulator >= this.FIXED_STEP) {
+            updates = this.physics.update(this.FIXED_STEP * 1000);
+            this.accumulator -= this.FIXED_STEP;
+        }
 
-        self.postMessage({ msg: 'updates', updates });
+        if (updates) {
+            self.postMessage({ msg: 'updates', updates });
+        }
 
-        self.postMessage({ msg: 'postUpdate' });
-
-        requestAnimationFrame(() => {
+        setTimeout(() => {
             this.loop();
-        });
+        }, this.FIXED_STEP * 500);
     }
 }
 

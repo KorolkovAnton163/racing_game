@@ -17,21 +17,20 @@ export class DirectionLight implements ILight {
     constructor(params: IDirectionLightParams) {
         this.light = new THREE.DirectionalLight(params.color, params.intensity);
 
-        this.light.color.setHSL(0.1, 1, 0.95);
-        this.light.position.multiplyScalar(30);
+        this.light.position.set(0, 0, 1).multiplyScalar(30);
 
         this.light.castShadow = true;
-        this.light.shadow.mapSize.width = 2048.0;
-        this.light.shadow.mapSize.height = 2048.0;
-        this.light.shadow.camera.left = -this.d;
-        this.light.shadow.camera.right = this.d;
-        this.light.shadow.camera.top = this.d;
-        this.light.shadow.camera.bottom = -this.d;
+        this.light.shadow.mapSize.width = params.mapSize;
+        this.light.shadow.mapSize.height = params.mapSize;
+        this.light.shadow.camera.left = -params.left;
+        this.light.shadow.camera.right = params.right;
+        this.light.shadow.camera.top = params.top;
+        this.light.shadow.camera.bottom = -params.bottom;
         this.light.shadow.camera.near = 1.0;
         this.light.shadow.camera.far = 3500.0;
         this.light.shadow.bias = -0.00001;
-        this.light.shadow.radius = 0.5;
-        this.light.shadow.blurSamples = 2.0;
+        this.light.shadow.radius = 1.0;
+        this.light.shadow.blurSamples = 4.0;
         this.light.shadow.autoUpdate = true;
         this.light.shadow.needsUpdate = true;
 
@@ -59,7 +58,7 @@ export class DirectionLight implements ILight {
         const phi = THREE.MathUtils.degToRad(90 - elevation);
         const theta = THREE.MathUtils.degToRad(azimuth);
 
-        this.light.position.setFromSphericalCoords( 300, phi, theta);
+        this.light.position.setFromSphericalCoords(300, phi, theta);
     }
 
     public update(x: number, z: number): void {

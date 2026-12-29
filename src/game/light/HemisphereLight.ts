@@ -7,7 +7,7 @@ export class HemisphereLight implements ILight {
     private readonly helper: THREE.HemisphereLightHelper;
 
     constructor() {
-        this.light = new THREE.HemisphereLight(0xFFFFFF, 0xFFFFFF, 0.6);
+        this.light = new THREE.HemisphereLight(0xC8D8E8, 0x8A6C4F, 0.4);
         this.helper = new THREE.HemisphereLightHelper(this.light, 10);
     }
 

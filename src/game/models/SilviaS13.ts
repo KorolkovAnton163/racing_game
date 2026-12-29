@@ -4,7 +4,7 @@ import {MaterialType} from "../utils/Materials";
 import * as THREE from "three";
 
 export class SilviaS13 extends Car {
-    protected MAX_ENGINE_FORCE = 3000;
+    protected MAX_ENGINE_FORCE = 3_000;
 
     protected MAX_BREAKING_FORCE = 100;
 
@@ -12,12 +12,19 @@ export class SilviaS13 extends Car {
 
     protected TRANSMISSION_BREAKING_FORCE = 2;
 
+    protected MAX_ENGINE_FORCES = [0, 3_000, 2_900, 2_800, 2_400, 2_200];
+
+    protected gearRatios: number[] = [0, 2.8, 2.2, 1.6, 1.2, 1];
+
+    protected rpmUpshift: number = 7_500;
+    protected rpmDownshift: number = 1_500;
+
     protected chassisWidth = 0.7;
     protected chassisHeight = 0.5;
     protected chassisLength = 1.95;
-    protected massVehicle = 1160;
+    protected massVehicle = 1_160;
 
-    protected wheelWidthFront = 0.07;
+    protected wheelWidthFront = 0.1;
     protected wheelAxisPositionFront = 0.57;
     protected wheelRadiusFront = 0.142;
     protected wheelHalfTrackFront = 0.35;
@@ -41,6 +48,9 @@ export class SilviaS13 extends Car {
     protected maxAccelerationSpeed = 240;
     protected maxBrakingSpeed = 40;
 
+    protected dragCoefficient = 0.3;
+    protected frontalArea = 2.0
+
     protected numberOfTransfers = [[20, 21], [40, 41], [60, 61], [80, 81], [100, 101], [120, 121]];
 
     protected forceWheels = [WHEEL_BACK_LEFT, WHEEL_BACK_RIGHT];
@@ -49,7 +59,7 @@ export class SilviaS13 extends Car {
         return {
             'Paint': {
                 type: MaterialType.StandardMetal,
-                color: 0xCB9F63,
+                color: 0x728ffc,
                 params: { envMap: this.cubeTexture, roughness: 0.05, metalness: 0.5 }
             },
             'Windows': {

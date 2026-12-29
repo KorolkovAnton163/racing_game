@@ -11,9 +11,10 @@ export class Sun {
 
     constructor() {
         this.main = new DirectionLight({
-            color: 0xFFAAAA,
-            intensity: 0.5,
-            mapSize: 4096.0,
+            color: 0xFFE6B2,
+            intensity: 0.85,
+            // mapSize: 4096.0,
+            mapSize: 2048.0,
             left: 10.0,
             right: 10.0,
             bottom: 10.0,
